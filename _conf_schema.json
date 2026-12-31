@@ -1,0 +1,9 @@
+{
+  "provider_id": {
+    "description": "视频理解模型",
+    "type": "string",
+    "default": "",
+    "_special": "select_provider",
+    "hint": "请选择 gpt-6.3-astra。每次分析都会把完整视频和问题发给这家模型提供商，并产生 API 费用。"
+  }
+}
