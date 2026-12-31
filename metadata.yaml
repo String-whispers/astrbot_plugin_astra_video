@@ -3,7 +3,7 @@ display_name: Astra 视频理解
 desc: 用 GPT-6.3 Astra 分析视频画面和声音，按时间线总结内容、提取字幕，或回答关于指定片段的问题。支持 QQ 群聊和私聊。
 short_desc: 总结视频、提取字幕，回答关于画面和声音的问题。
 author: String-whispers
-version: "1.0.0"
+version: "1.0.1"
 astrbot_version: ">=4.29.0"
 repo: https://github.com/String-whispers/astrbot_plugin_astra_video
 support_platforms:

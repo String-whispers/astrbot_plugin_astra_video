@@ -178,14 +178,11 @@ class AstraVideo(Star):
 
         if response.status != "completed" or not response.output_text.strip():
             return "模型未返回完整的视频分析结果，请稍后再试。"
-        if not any(
-            item.type == "video_read_call_output"
-            and item.output
-            and not isinstance(item.output, str)
-            and (item.output.frames or item.output.audio)
-            for item in response.output
-        ):
-            return (
-                "未能确认模型读取到画面或声音，请检查视频格式及服务端 video_read 支持。"
-            )
-        return response.output_text.strip()
+        for item in response.output:
+            if item.type != "video_read_call_output":
+                continue
+            # SDK 3.37.0 将视频结果保留为字典，统一按 API 字段读取。
+            media = item.to_dict().get("output")
+            if isinstance(media, dict) and (media.get("frames") or media.get("audio")):
+                return response.output_text.strip()
+        return "未能确认模型读取到画面或声音，请检查视频格式及服务端 video_read 支持。"
