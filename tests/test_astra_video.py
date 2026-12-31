@@ -51,6 +51,10 @@ class TestAstraVideo(IsolatedAsyncioTestCase):
         if request.url.path == "/v1/files":
             self.assertIn(b"video", request.content)
             self.assertIn(b"user_data", request.content)
+            self.assertIn(
+                b'name="expires_after[anchor]"\r\n\r\ncreated_at', request.content
+            )
+            self.assertIn(b'name="expires_after[seconds]"\r\n\r\n3600', request.content)
             return httpx.Response(200, json={"id": "file-test"})
         if request.method == "DELETE":
             return httpx.Response(200, json={"deleted": True, "id": "file-test"})

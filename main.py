@@ -135,8 +135,10 @@ class AstraVideo(Star):
                 upload = await client.files.create(
                     file=stream,
                     purpose="user_data",
-                    # 进程中断时由 Files API 按最短有效期自动清理。
-                    expires_after={"anchor": "created_at", "seconds": 3600},
+                    # SDK 1.78.0 通过 extra_body 传递过期时间，进程中断后文件仍会自动清理。
+                    extra_body={
+                        "expires_after": {"anchor": "created_at", "seconds": 3600}
+                    },
                 )
 
         try:
