@@ -1,5 +1,7 @@
+import asyncio
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import Mock, patch
 
@@ -17,6 +19,7 @@ from astrbot.core.platform.sources.qqofficial.qqofficial_platform_adapter import
 from astrbot.core.platform.sources.qqofficial_webhook.qo_webhook_adapter import (
     QQOfficialWebhookPlatformAdapter,
 )
+from astrbot.core.platform.sources.webchat.webchat_adapter import WebChatAdapter
 from astrbot.core.provider.sources.openai_responses_source import (
     ProviderOpenAIResponses,
 )
@@ -108,6 +111,32 @@ class TestAstraVideo(IsolatedAsyncioTestCase):
         ]
         self.assertEqual(len(replies), 1)
         return replies[0]
+
+    async def dispatch_webchat(self, text, *videos):
+        adapter = WebChatAdapter({}, {}, asyncio.Queue())
+        parts = [{"type": "plain", "text": text}]
+        parts.extend({"type": "video", "path": str(path)} for path in videos)
+        msg = await adapter.convert_message(("user", "chat", {"message": parts}))
+        return await self.dispatch_event(adapter.create_event(msg))
+
+    async def test_webchat_attached_video(self):
+        with TemporaryDirectory() as folder:
+            video = Path(folder) / "片段.mp4"
+            video.write_bytes(b"video")
+            self.assertEqual(
+                await self.dispatch_webchat("视频理解 提取字幕", video), "分析结果"
+            )
+            self.assertEqual(self.body["input"][0]["content"][1]["text"], "提取字幕")
+            self.assertEqual(await self.dispatch_webchat("视频理解", video), "分析结果")
+            self.assertIn("总结", self.body["input"][0]["content"][1]["text"])
+
+    async def test_webchat_requires_one_video_with_command(self):
+        self.assertIsNone(await self.dispatch_webchat("你好", "a.mp4"))
+        self.assertIn("同一条消息", await self.dispatch_webchat("视频理解"))
+        self.assertIn(
+            "一个视频", await self.dispatch_webchat("视频理解", "a.mp4", "b.mp4")
+        )
+        self.assertEqual(self.paths, [])
 
     async def qq_event(self, *, group=None, bot="qq", **payload):
         if group:
