@@ -72,14 +72,18 @@ class AstraVideo(Star):
 
     @filter.command("视频理解")
     async def understand(self, event: AstrMessageEvent, prompt: GreedyStr):
-        """回复视频并发送这条指令，就能收到摘要。也可以在指令后空一格，写下你的问题。"""
+        """Web UI 请随指令附上视频，QQ 请回复视频。指令后可加空格和问题，默认生成摘要。"""
         event.should_call_llm(False)
-        reply = next((m for m in event.get_messages() if isinstance(m, Reply)), None)
+        messages = event.get_messages()
+        platform = event.get_platform_name()
+        reply = next((m for m in messages if isinstance(m, Reply)), None)
         chain = reply.chain if reply and reply.chain else []
         videos = [part for part in chain if isinstance(part, Video)]
-        if (
+        if platform == "webchat":
+            videos.extend(part for part in messages if isinstance(part, Video))
+        elif (
             not videos
-            and event.get_platform_name() in QQ_OFFICIAL
+            and platform in QQ_OFFICIAL
             and (index := _qq_quote_index(event, reply))
         ):
             url = self.qq_links.get((event.unified_msg_origin, index))
@@ -89,11 +93,13 @@ class AstraVideo(Star):
                 )
                 return
             videos = [Video.fromURL(url)]
-        if not videos and not chain:
-            yield event.plain_result("请先选中视频消息，点「回复」，再发送指令。")
-            return
         if len(videos) != 1:
-            yield event.plain_result("请引用一条只含一个视频的消息。")
+            if platform == "webchat":
+                yield event.plain_result("请在同一条消息中只附上一个视频，并发送 /视频理解。")
+            elif not chain:
+                yield event.plain_result("请先选中视频消息，点「回复」，再发送指令。")
+            else:
+                yield event.plain_result("请引用一条只含一个视频的消息。")
             return
 
         provider = self.context.get_provider_by_id(self.config["provider_id"])
@@ -119,8 +125,8 @@ class AstraVideo(Star):
             self.logger.error("Astra API 请求失败：%s", type(exc).__name__)
             answer = "视频服务请求失败，请检查提供商连接和超时设置。"
         except (ClientError, DownloadFileHTTPError, OSError, ValueError) as exc:
-            self.logger.error("读取引用视频失败：%s", type(exc).__name__)
-            answer = "无法读取引用的视频，请确认视频未过期且机器人可以下载。"
+            self.logger.error("读取视频失败：%s", type(exc).__name__)
+            answer = "无法读取视频，请确认视频未过期且机器人可以访问。"
         yield event.plain_result(answer)
 
     async def _analyze(self, client: AsyncOpenAI, video: Video, prompt: str) -> str:
